@@ -1,44 +1,46 @@
-# Automated Network Alert System
+# Cisco Network Automation Bot
 
-This project automates the management and monitoring of Cisco IOS-XE devices using Python.
+A Python tool that connects to a Cisco IOS-XE device over SSH, backs up its running config, checks interface health and posts the result to Discord. I built it so I wouldn't have to log in and look: if an interface goes down, the alert tells me which one.
 
-## Overview
+<img width="771" height="533" alt="Discord alert from the bot" src="https://github.com/user-attachments/assets/d8a609bb-62e3-4527-af0e-4908cd11d507" />
 
-The solution leverages SSH automation to manage network devices, perform configuration backups, monitor interface health, and send real-time alerts to a communication platform.
+## What it does
 
----
+1. Connects to the device over SSH with Netmiko.
+2. Saves `show running-config` to `backups/<host>_<timestamp>.txt`.
+3. Parses `show ip interface brief` and flags any interface whose status or protocol is down. Interfaces that are administratively down are skipped, because those were shut on purpose.
+4. Sends a Discord embed: green if everything is healthy, red listing each down interface, red if the connection fails.
+5. Exits with 0 (healthy), 1 (interfaces down) or 2 (unreachable), so it can run from cron or a CI job.
 
-## Key Features
+## Setup
 
-### 1. Automated Configuration Backups
-- Connects to Cisco IOS-XE devices using SSH
-- Pulls `running-config`
-- Saves configurations with timestamps
-- Stores backups securely on AWS infrastructure
+```bash
+git clone https://github.com/Juvensky/Cisco-Network-Automation-Bot.git
+cd Cisco-Network-Automation-Bot
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # fill in the device and Discord webhook
+python network_monitor.py
+```
 
-### 2. Real-Time Health Monitoring
-- Audits interface status
-- Detects down or unstable interfaces
-- Enables proactive network troubleshooting
+Credentials live in `.env`, which git ignores. Nothing sensitive is hardcoded.
 
-### 3. Discord Alert Integration
-- Sends instant alerts via Discord Webhooks
-- Notifies administrators of device or interface issues
-- Provides lightweight observability without complex monitoring stacks
+To run it every 15 minutes with cron:
 
----
+```
+*/15 * * * * cd /path/to/Cisco-Network-Automation-Bot && .venv/bin/python network_monitor.py
+```
 
-## Tools & Technologies
+## Where I ran it
 
-- **Python** – Core automation scripting
-- **Netmiko** – SSH-based network automation
-- **AWS CloudShell / EC2** – Cloud execution and storage
-- **Discord API (Webhooks)** – Alerting and notifications
+I tested it against a Cisco IOS-XE device, running the script from AWS CloudShell and EC2.
 
----
+## Stack
 
-## Use Case
+Python, Netmiko, Discord webhooks, python-dotenv
 
-This project demonstrates practical network automation skills, cloud integration, and real-time alerting—bridging traditional network engineering with modern DevOps practices.
+## Next steps
 
-<img width="771" height="533" alt="Screenshot 2026-03-02 at 10 33 41 PM" src="https://github.com/user-attachments/assets/d8a609bb-62e3-4527-af0e-4908cd11d507" />
+- Check a list of devices from an inventory file instead of a single host
+- Diff each backup against the last one and alert on config changes
+- Push backups to S3
